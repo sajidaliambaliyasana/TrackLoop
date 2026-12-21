@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackLoop</title>
+<meta name="theme-color" content="#080c14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%2334d399'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 14c2 9 12 12 12 24a12 12 0 0 1-24 0c0-6 3-9 6-12 0 5 3 7 5 7-2-6-1-12 1-19z' fill='%23080c14'/%3E%3C/svg%3E">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{background:#080c14;color:#f1f5f9;font-family:Inter,sans-serif}
+h1,h2,.disp{font-family:'Space Grotesk',sans-serif}
+.card{background:linear-gradient(180deg,rgba(22,32,51,.92),rgba(15,22,36,.96));border:1px solid rgba(148,163,184,.14);border-radius:1rem;padding:1.1rem}
+.inp{width:100%;background:#080c14;border:1px solid #334155;border-radius:.75rem;padding:.55rem .8rem;font-size:.875rem;color:#f1f5f9}
+.inp:focus{outline:none;border-color:#a78bfa}
+.lbl{text-transform:uppercase;letter-spacing:.03em;display:block;font-size:.7rem;font-weight:600;color:#94a3b8;margin-bottom:.25rem}
+.tab{display:none}.tab.on{display:block}
+.btn{padding:.5rem 1rem;border-radius:.75rem;font-weight:700;font-size:.8rem;background:#a78bfa;color:#080c14}
+.btn.g{background:#34d399}.btn.s{background:#1f2c44;color:#e2e8f0;font-weight:600;padding:.35rem .7rem}
+.row{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.7rem .9rem;border-radius:.75rem;background:#0b1220;border:1px solid #1e293b}
+.nav{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;border-radius:.75rem;font-size:.85rem;font-weight:600;white-space:nowrap;background:#0f1624;color:#94a3b8;border:1px solid #1e293b}
+.nav.on{background:#a78bfa;color:#080c14;border-color:#a78bfa}
+.chip{font-size:.75rem;font-weight:600;padding:.3rem .7rem;border-radius:.6rem;background:#1f2c44;color:#cbd5e1}
+.chip.on{background:#a78bfa;color:#080c14}
+.ro .edit{display:none!important}
+.bar{height:.75rem;background:#1e293b;border-radius:9999px;overflow:hidden}.bar>div{height:100%;background:linear-gradient(90deg,#a78bfa,#34d399);transition:width .4s}
+
+.text-slate-400{color:#a8b5c8!important}
+.btn{min-height:40px}.inp{min-height:42px;font-size:.95rem}
+:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}
+.hint{color:#a8b5c8;font-size:.85rem;margin-top:.15rem}
+#dashboard .card{border-top:3px solid rgba(167,139,250,.55)}
+#habits .card{border-top:3px solid #34d399}#study .card{border-top:3px solid #60a5fa}
+#fitness .card{border-top:3px solid #fbbf24}#finance .card{border-top:3px solid #a78bfa}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.text-pink-400{color:#f472b6}#more .card{border-top:3px solid #f472b6}button.card{width:100%;text-align:left;color:#f1f5f9;cursor:pointer}button.card:hover{border-color:#f472b6}
+</style>
+</head>
+<body class="min-h-screen">
+<div class="max-w-6xl mx-auto px-4 py-5 space-y-4">
+  <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+    <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-emerald-400 flex items-center justify-center text-slate-950"><i data-lucide="flame" class="w-5 h-5"></i></div><div><div class="disp text-2xl font-bold">Track<span class="text-violet-400">Loop</span></div><p class="text-xs text-slate-400">Show up daily. Keep the loop alive.</p></div></div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="syncBtn" class="btn s flex items-center gap-2"><span id="dot" class="w-2 h-2 rounded-full bg-slate-500"></span><span id="syncLbl">Solo mode</span></button>
+      <div class="text-right"><div id="clock" class="disp text-lg font-bold"></div><div id="hdr" class="text-xs text-slate-400"></div></div>
+      <button id="setBtn" class="btn s flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i>Settings</button>
+    </div>
+  </header>
+
+  <nav class="flex gap-2 overflow-x-auto" id="nav">
+    <button class="nav on" data-tab="dashboard"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>Dashboard</button><button class="nav" data-tab="habits"><i data-lucide="check-square" class="w-4 h-4"></i>Habits</button><button class="nav" data-tab="study"><i data-lucide="book-open" class="w-4 h-4"></i>Study</button><button class="nav" data-tab="fitness"><i data-lucide="dumbbell" class="w-4 h-4"></i>Fitness</button><button class="nav" data-tab="finance"><i data-lucide="wallet" class="w-4 h-4"></i>Finance</button><button class="nav" data-tab="more"><i data-lucide="layout-grid" class="w-4 h-4"></i>More</button>
+  </nav>
+  <div class="flex flex-wrap items-center gap-2"><button id="dPrev" class="btn s" aria-label="Previous day"><i data-lucide="chevron-left" class="w-4 h-4"></i></button><input id="gDate" type="date" class="inp !w-auto"><button id="dNext" class="btn s" aria-label="Next day"><i data-lucide="chevron-right" class="w-4 h-4"></i></button><button id="dToday" class="btn s">Today</button><span id="dLbl" class="text-xs text-slate-400"></span><label class="text-xs text-slate-400 flex items-center gap-1 ml-auto"><input id="showAll" type="checkbox"> Show all history</label></div>
+
+  <div id="banner" class="hidden items-center justify-between gap-3 px-4 py-3 rounded-xl bg-violet-500/15 border border-violet-500/35 text-sm">
+    <span>Viewing <strong id="bname" class="text-violet-400"></strong>'s tracker (read-only)</span><button id="exitView" class="btn">Back to mine</button>
+  </div>
+
+  <section id="dashboard" class="tab on space-y-4">
+    <h1 id="title" class="text-2xl font-bold"></h1>
+    <div id="dStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    <div class="card">
+      <div class="flex justify-between items-center mb-3"><h2 class="font-semibold flex items-center gap-2"><i data-lucide="heart-pulse" class="w-4 h-4 text-violet-400"></i>Daily wellness check-in</h2><button id="saveW" class="btn g edit">Save check-in</button></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div><label class="lbl" for="wSleep">Sleep (hours)</label><input id="wSleep" class="inp" type="number" min="0" max="24" step="0.5"></div>
+        <div><label class="lbl" for="wWater">Water (glasses)</label><input id="wWater" class="inp" type="number" min="0"></div>
+        <div><label class="lbl" for="wEnergy">Energy and mood</label><select id="wEnergy" class="inp"><option value="">Select...</option><option>High energy</option><option>Good</option><option>Tired</option><option>Needs rest</option></select></div>
+      </div>
+    </div>
+    <div class="card"><div class="flex justify-between mb-2"><div><h2 class="font-semibold flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-violet-400"></i>Today's life score</h2><p class="text-xs text-slate-400">Habits, study target, 30 min of activity, and sleep, water and mood.</p></div><span id="score" class="disp text-2xl font-bold text-emerald-400">0%</span></div><div class="bar"><div id="scoreBar" style="width:0"></div></div></div>
+    <div id="week" class="card"></div>
+    <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="users" class="w-4 h-4 text-violet-400"></i>Partner sync</h2><div id="peers" class="text-sm text-slate-400"></div></div>
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="list-checks" class="w-4 h-4 text-violet-400"></i>Today's habits</h2><div id="dashHabits" class="space-y-2"></div></div>
+      <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="bar-chart-3" class="w-4 h-4 text-violet-400"></i>Study hours, last 7 days</h2><div class="relative h-56"><canvas id="chart"></canvas></div></div>
+    </div>
+  </section>
+
+  <section id="habits" class="tab space-y-4">
+    <div><h1 class="text-2xl font-bold flex items-center gap-2"><i data-lucide="check-square" class="w-6 h-6 text-violet-400"></i>Habits</h1><p class="hint">Tap the box to mark a habit done. Use the date bar to fill in earlier days.</p></div>
+    <div id="hStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="calendar-days" class="w-4 h-4 text-violet-400"></i>Last 12 weeks</h2><div id="heat" class="overflow-x-auto"></div></div>
+    <div class="edit"><button id="addH" class="btn flex items-center gap-2"><i data-lucide="plus" class="w-4 h-4"></i>Add habit</button></div>
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div id="cats" class="flex gap-2 flex-wrap"></div>
+        
+      </div>
+      <div id="habitList" class="space-y-2"></div>
+    </div>
+  </section>
+
+  <section id="study" class="tab space-y-4">
+    <div><h1 class="text-2xl font-bold flex items-center gap-2"><i data-lucide="book-open" class="w-6 h-6 text-violet-400"></i>Study hub</h1><p class="hint">Run the timer, tap Use time, then save the session.</p></div>
+    <div id="uStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    <div class="grid lg:grid-cols-3 gap-4 edit">
+      <div class="card">
+        <h2 class="font-semibold flex items-center gap-2 mb-2"><i data-lucide="timer" class="w-4 h-4 text-violet-400"></i>Focus timer</h2>
+        <div class="flex gap-2 mb-2" id="presets"><button class="chip on" data-m="25">25m</button><button class="chip" data-m="50">50m</button><button class="chip" data-m="90">90m</button></div>
+        <div class="flex gap-2 mb-2"><input id="tCustom" class="inp" type="number" min="1" max="600" placeholder="Custom minutes"><button id="tSet" class="btn s">Set</button></div>
+        <div id="tDisp" class="disp text-5xl font-bold text-center py-3">25:00</div>
+        <div class="grid grid-cols-3 gap-2"><button id="tGo" class="btn g">Start</button><button id="tReset" class="btn s">Reset</button><button id="tUse" class="btn s">Use time</button></div>
+      </div>
+      <div class="card lg:col-span-2">
+        <h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="pencil-line" class="w-4 h-4 text-violet-400"></i>Log a study session</h2>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="lbl" for="subject">Subject</label><div class="flex gap-2"><select id="subject" class="inp"></select><button id="addSub" class="btn s">+</button></div></div>
+          <div><label class="lbl" for="sType">Session type</label><select id="sType" class="inp"><option>Deep focus</option><option>Revision</option><option>Lecture</option><option>Group study</option></select></div>
+          <div><label class="lbl" for="hours">Hours</label><input id="hours" class="inp" type="number" min="0.1" max="24" step="0.1"></div>
+          <div><label class="lbl" for="tasks">Problems / cards</label><input id="tasks" class="inp" type="number" min="0"></div>
+        </div>
+        <input id="topic" class="inp mt-3" placeholder="What did you study?">
+        <button id="addStudy" class="btn g mt-3">Save session</button>
+      </div>
+    </div>
+    <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="history" class="w-4 h-4 text-violet-400"></i>History</h2><div id="studyHist" class="space-y-2"></div></div>
+  </section>
+
+  <section id="fitness" class="tab space-y-4">
+    <div><h1 class="text-2xl font-bold flex items-center gap-2"><i data-lucide="dumbbell" class="w-6 h-6 text-violet-400"></i>Fitness</h1><p class="hint">Log a workout or a rest day. Active days raise your life score.</p></div>
+    <div id="fStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    <div class="grid lg:grid-cols-3 gap-4 edit">
+      <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-2"><i data-lucide="stopwatch" class="w-4 h-4 text-violet-400"></i>Workout stopwatch</h2><div id="swDisp" class="disp text-4xl font-bold text-center py-4">00:00:00</div>
+        <div class="grid grid-cols-3 gap-2"><button id="swGo" class="btn g">Start</button><button id="swReset" class="btn s">Reset</button><button id="swUse" class="btn s">Use time</button></div></div>
+      <div class="card lg:col-span-2">
+        <h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="activity" class="w-4 h-4 text-violet-400"></i>Log activity</h2>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="lbl" for="act">Activity</label><select id="act" class="inp"><option>Gym / weights</option><option>Home workout</option><option>Running</option><option>Cardio / HIIT</option><option>Walking</option><option>Yoga / stretching</option><option>Sports</option><option>Rest Day</option></select></div>
+          <div><label class="lbl" for="mins">Minutes</label><input id="mins" class="inp" type="number" min="0"></div>
+          <div><label class="lbl" for="steps">Steps</label><input id="steps" class="inp" type="number" min="0"></div>
+          <div><label class="lbl" for="food">Nutrition</label><select id="food" class="inp"><option>Balanced</option><option>High protein</option><option>Cheat meal</option><option>Needs improvement</option></select></div>
+        </div>
+        <input id="fNote" class="inp mt-3" placeholder="Notes">
+        <button id="addFit" class="btn g mt-3">Save activity</button>
+      </div>
+    </div>
+    <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="history" class="w-4 h-4 text-violet-400"></i>History</h2><div id="fitHist" class="space-y-2"></div></div>
+  </section>
+
+  <section id="more" class="tab space-y-4"><div id="moreBody"></div></section>
+
+  <section id="finance" class="tab space-y-4">
+    <div><h1 class="text-2xl font-bold flex items-center gap-2"><i data-lucide="wallet" class="w-6 h-6 text-violet-400"></i>Finance</h1><p class="hint">Record money in and out, and write down what you actually saved.</p></div>
+    <div id="mStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div class="card edit space-y-3">
+        <h2 class="font-semibold flex items-center gap-2"><i data-lucide="plus-circle" class="w-4 h-4 text-violet-400"></i>Add transaction</h2>
+        <div class="grid grid-cols-2 gap-3"><select id="mType" class="inp"><option>Expense</option><option>Income</option></select><select id="mCat" class="inp"><option>Food</option><option>Travel</option><option>Education</option><option>Bills</option><option>Shopping</option><option>Health</option><option>Salary</option><option>Side income</option><option>Other</option></select></div>
+        <input id="mDesc" class="inp" placeholder="Description">
+        <input id="mAmt" class="inp" type="number" min="0.01" step="0.01" placeholder="Amount">
+        <button id="addM" class="btn g">Save transaction</button>
+      </div>
+      <div class="card space-y-3">
+        <h2 class="font-semibold flex items-center gap-2"><i data-lucide="piggy-bank" class="w-4 h-4 text-violet-400"></i>Monthly budget</h2>
+        <div class="flex gap-2 edit"><input id="budget" class="inp" type="number" min="0" placeholder="Monthly limit"><button id="saveB" class="btn">Set</button></div>
+        <div class="flex justify-between text-sm"><span>Spent this month</span><span id="bLbl" class="font-semibold"></span></div>
+        <div class="bar"><div id="bBar" style="width:0"></div></div>
+      </div>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div class="card space-y-3"><div class="flex justify-between items-center"><h2 class="font-semibold flex items-center gap-2"><i data-lucide="piggy-bank" class="w-4 h-4 text-violet-400"></i>Savings log</h2><button id="addGoal" class="btn edit">Add saving</button></div><div id="goals" class="space-y-2"></div></div>
+      <div class="card space-y-3"><div class="flex justify-between items-center"><h2 class="font-semibold flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4 text-violet-400"></i>Investment log</h2><button id="addInv" class="btn edit">Record</button></div><div id="invs" class="space-y-2"></div></div>
+    </div>
+    <div class="card"><h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="receipt" class="w-4 h-4 text-violet-400"></i>Transactions</h2><div id="mHist" class="space-y-2"></div></div>
+  </section>
+</div>
+
+<div id="setModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
+  <div class="card w-full max-w-md space-y-3">
+    <h3 class="disp text-xl font-bold">Profile and partner sync</h3>
+    <div class="grid sm:grid-cols-2 gap-3">
+      <div><label class="lbl" for="sName">Your name</label><input id="sName" class="inp"></div>
+      <div><label class="lbl" for="sRoom">Room code</label><input id="sRoom" class="inp" placeholder="alex-sam-2026"></div>
+      <div><label class="lbl" for="sTarget">Daily study target (hours)</label><input id="sTarget" class="inp" type="number" min="0.5" max="16" step="0.5"></div>
+      <div><label class="lbl" for="sCur">Currency</label><select id="sCur" class="inp"><option>₹</option><option>$</option><option>€</option><option>£</option></select></div>
+    </div>
+    <label class="flex items-center gap-2 text-sm text-slate-300"><input id="sFin" type="checkbox"> Share my Finance data with partners</label>
+    <p class="text-xs text-slate-400">Anyone with your room code can see your habits, study, fitness and wellness. Finance stays private unless you tick the box. For real security, add Firebase Auth and database rules.</p>
+    <div class="grid grid-cols-3 gap-2"><button id="exp" class="btn s">Export</button><label class="btn s text-center cursor-pointer">Import<input id="imp" type="file" accept=".json" class="hidden"></label><button id="reset" class="btn s text-rose-300">Reset</button></div>
+    <div class="flex justify-end gap-2"><button id="closeSet" class="btn s">Close</button><button id="saveSet" class="btn">Save</button></div>
+  </div>
+</div>
+<div id="fm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4"><div class="card w-full max-w-sm space-y-3"><h3 id="fmT" class="disp text-xl font-bold"></h3><div id="fmB" class="space-y-3"></div><div class="flex justify-end gap-2"><button id="fmX" class="btn s">Cancel</button><button id="fmOk" class="btn">Save</button></div></div></div>
+<div id="toast\" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-sm"></div>
+
+<script>
+const firebaseConfig={apiKey:"AIzaSyA9AqayjucaflIz-lXZAnfNYU0UlNfWRmE",authDomain:"track-loop.firebaseapp.com",databaseURL:"https://track-loop-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"track-loop",storageBucket:"track-loop.firebasestorage.app",messagingSenderId:"460269989547",appId:"1:460269989547:web:c180c2e52a36e3133951ee"};
+let rtdb=null,roomRef=null,peers={},pid=null;
+try{if(window.firebase){firebase.initializeApp(firebaseConfig);rtdb=firebase.database();}}catch(e){}
+
+const $=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+const tk=()=>new Date().toLocaleDateString("en-CA"),ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString("en-CA")};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rm=s=>String(s||"").trim().toLowerCase().replace(/[^a-z0-9_-]/g,"-");
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const fm=(n,c)=>(n<0?"-":"")+c+Math.abs(n).toLocaleString(c==="₹"?"en-IN":"en-US",{maximumFractionDigits:2});
+const stats=a=>a.map(([l,v,c,i])=>`<div class="card"><div class="lbl flex justify-between"><span>${l}</span>${i?`<i data-lucide="${i}" class="w-4 h-4"></i>`:""}</div><div class="disp text-2xl font-bold mt-1 ${c||""}">${v}</div></div>`).join("");
+const none=t=>`<div class="text-center py-5 text-sm text-slate-400">${t}</div>`;
+
+const KEY="trackloop_v1";
+const DEF_H=[["Deep focus session","Study"],["Review daily notes","Study"],["Practice problems","Study"],["Workout or 30 min walk","Fitness"],["Drink 2L+ water","Health"],["Sleep 7 to 8 hours","Recovery"],["Track daily expenses","Finance"],["Read 15 pages","Growth"],["Plan tomorrow","Growth"]];
+const DEF_S=["Mathematics","Physics","Computer Science","Literature","Economics","General Studies"];
+const dflt=()=>({settings:{name:"Champion",studyTarget:4,currency:"₹",room:"",memberId:uid(),shareFinance:false},habits:DEF_H.map(([name,category])=>({id:uid(),name,category})),checks:{},studies:[],fitness:[],wellness:{},money:[],goals:[],savings:[],tasks:[],exams:[],journal:{},reminders:[],investments:[],budget:0,subjects:[...DEF_S]});
+let db=dflt();
+try{const p=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem("habitforge_v3"));if(p&&Array.isArray(p.habits)){db={...dflt(),...p};db.settings={...dflt().settings,...p.settings};}}catch(e){}
+
+if(!db.settings.room)db.settings.room=localStorage.getItem("trackloop_room")||"";
+{const q=new URLSearchParams(location.search).get("room");if(q&&!db.settings.room){db.settings.room=rm(q);localStorage.setItem("trackloop_room",db.settings.room);}}
+if(!db.savings.length&&Array.isArray(db.goals)&&db.goals.some(g=>g.saved>0))db.savings=db.goals.filter(g=>g.saved>0).map(g=>({id:uid(),date:tk(),amount:g.saved,note:g.name}));
+let fmCb=null,lastDay=tk(),moreV=null,insC=[],chRef=null,lastRem="";
+let cat="All",selDate=null,chart=null,tT=null;
+let tTotal=1500,tRem=1500,tInt=null,sw=0,swInt=null;
+const vd=()=>selDate||tk();
+
+const mk=(p,ro)=>{const d=p.data||{};return{ro,name:p.name||"Partner",cur:p.currency||"₹",target:+p.studyTarget||4,fin:!!p.shareFinance,habits:d.habits||[],checks:d.checks||{},studies:d.studies||[],fitness:d.fitness||[],wellness:d.wellness||{},money:d.money||[],goals:d.goals||[],savings:d.savings||[],investments:d.investments||[],budget:+d.budget||0,subjects:d.subjects||DEF_S};};
+function view(){
+  if(pid&&peers[pid])return mk(peers[pid],1);
+  const s=db.settings;
+  return{ro:0,fin:1,name:s.name,cur:s.currency,target:+s.studyTarget||4,habits:db.habits,checks:db.checks,studies:db.studies,fitness:db.fitness,wellness:db.wellness,money:db.money,goals:db.goals,savings:db.savings,investments:db.investments,budget:db.budget,subjects:db.subjects};
+}
+const isWorkout=x=>x.minutes>0&&x.activity!=="Rest Day";
+
+function score(v,d){
+  const t=d||tk(),dn=v.checks[t]||[],n=v.habits.length,c=v.habits.filter(h=>dn.includes(h.id)).length;
+  const st=sum(v.studies.filter(x=>x.date===t),x=>x.hours);
+  const fm_=sum(v.fitness.filter(x=>x.date===t&&x.activity!=="Rest Day"),x=>x.minutes);
+  const w=v.wellness[t]||{};
+  const wS=(Math.min(1,(+w.sleep||0)/7.5)+Math.min(1,(+w.water||0)/8)+(w.energy?1:0))/3;
+  return Math.round(((n?c/n:0)+Math.min(1,st/v.target)+Math.min(1,fm_/30)+wS)/4*100);
+}
+function streak(v,id){
+  let n=0,d=new Date();
+  if(!(v.checks[tk()]||[]).includes(id))d.setDate(d.getDate()-1);
+  for(let i=0;i<365;i++){const k=d.toLocaleDateString("en-CA");if((v.checks[k]||[]).includes(id)){n++;d.setDate(d.getDate()-1)}else break;}
+  return n;
+}
+
+function push(){
+  const r=rm(db.settings.room);if(!rtdb||!r)return;
+  const s=db.settings,f=!!s.shareFinance;
+  try{rtdb.ref(`rooms/${r}/members/${s.memberId}`).set({name:s.name,currency:s.currency,studyTarget:s.studyTarget,shareFinance:f,updatedAt:Date.now(),data:{habits:db.habits,checks:db.checks,studies:db.studies,fitness:db.fitness,wellness:db.wellness,subjects:db.subjects,money:f?db.money:[],goals:f?db.goals:[],savings:f?db.savings:[],investments:f?db.investments:[],budget:f?db.budget:0}});}catch(e){}
+}
+function connect(){
+  if(roomRef){roomRef.off();roomRef=null;}
+  peers={};const r=rm(db.settings.room);
+  if(!rtdb||!r){pid=null;render();return;}
+  try{roomRef=rtdb.ref(`rooms/${r}/members`);roomRef.on("value",s=>{peers=s.val()||{};if(pid&&!peers[pid])pid=null;render();});push();cheers();}catch(e){render();}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}render();push();}
+function toast(m){const e=$("toast");e.textContent=m;e.classList.remove("hidden");clearTimeout(tT);tT=setTimeout(()=>e.classList.add("hidden"),2600);}
+
+function strip(v){return`<div class="text-[11px] text-slate-400 pt-1">Life score, last 7 days</div><div class="flex gap-1">${[6,5,4,3,2,1,0].map(i=>{const d=ago(i),sc=score(v,d);return`<div class="flex-1 text-center" title="${d}: ${sc}%"><div class="h-10 flex items-end"><div class="w-full rounded bg-gradient-to-t from-violet-500 to-emerald-400" style="height:${Math.max(6,sc)}%"></div></div><div class="text-[10px] text-slate-400">${new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short"}).slice(0,2)}</div></div>`}).join("")}</div>`}
+function renderPeers(){
+  const r=rm(db.settings.room),dot=$("dot");
+  if(!r){dot.className="w-2 h-2 rounded-full bg-slate-500";$("syncLbl").textContent="Solo mode";$("peers").innerHTML="Set a shared room code in Settings to see a friend's progress live.";return;}
+  dot.className="w-2 h-2 rounded-full "+(rtdb?"bg-emerald-400":"bg-amber-400");$("syncLbl").textContent="Room: "+r;
+  const others=Object.entries(peers).filter(([id])=>id!==db.settings.memberId);
+  if(!others.length){$("peers").innerHTML=`Connected to <strong class="text-violet-400">${esc(r)}</strong>. Share this code with your friend.`;return;}
+  const t=tk();
+  $("peers").innerHTML=`<p class="hint mb-2">Press View to open a partner's full tracker, then use the date bar to see their past days.</p><div class="grid md:grid-cols-2 gap-3">${others.map(([id,p])=>{
+    const v=mk(p,1),dn=v.checks[t]||[],net=sum(v.money,x=>x.type==="Income"?x.amount:-x.amount);
+    const m=p.updatedAt?Math.max(0,Math.floor((Date.now()-p.updatedAt)/60000)):0,on=pid===id;
+    return`<div class="row !block space-y-2"><div class="flex justify-between items-center"><div><strong class="text-slate-100">${esc(v.name)}</strong><div class="text-xs text-slate-400">${m<3?"Online now":m<60?"Last seen "+m+"m ago":"Last seen "+Math.floor(m/60)+"h ago"}</div></div><div class="flex items-center gap-2"><span class="disp font-bold text-emerald-400">${score(v)}%</span><button class="btn ${on?"s":""}" data-act="peer" data-id="${esc(id)}">${on?"My tracker":"View"}</button></div></div>
+    <div class="text-xs text-slate-300">Study ${sum(v.studies.filter(x=>x.date===t),x=>x.hours).toFixed(1)}h - Habits ${v.habits.filter(h=>dn.includes(h.id)).length}/${v.habits.length} - Workouts ${v.fitness.filter(x=>x.date>=ago(6)&&isWorkout(x)).length} - Net ${v.fin?fm(net,v.cur):"Private"}</div>${strip(v)}</div>`;}).join("")}</div>`;
+}
+
+function renderHeat(v){
+  const n=v.habits.length,pad=new Date(ago(83)+"T12:00:00").getDay();
+  let c="<div></div>".repeat(pad);
+  for(let i=83;i>=0;i--){const k=ago(i),f=n?v.habits.filter(h=>(v.checks[k]||[]).includes(h.id)).length/n:0;
+    c+=`<div title="${k}: ${Math.round(f*100)}%" style="width:14px;height:14px;border-radius:3px;background:rgba(52,211,153,${f?0.25+f*0.75:0.08})"></div>`;}
+  $("heat").innerHTML=`<div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);gap:4px;width:max-content">${c}</div>`;
+}
+
+function render(){
+  const v=view(),t=vd(),isT=t===tk(),sa=$("showAll").checked,s=db.settings;
+  $("gDate").value=t;$("gDate").max=tk();$("dLbl").textContent=isT?"Showing today":"Past day: new entries save to this date";
+  document.body.classList.toggle("ro",!!v.ro);
+  $("banner").classList.toggle("hidden",!v.ro);$("banner").classList.toggle("flex",!!v.ro);$("bname").textContent=v.name;
+  $("hdr").textContent=new Date().toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric",year:"numeric"})+" - Hi, "+s.name;
+  $("title").textContent=v.ro?v.name+"'s dashboard":"Welcome back, "+v.name;
+  const w=v.wellness[t]||{};
+  $("wSleep").value=w.sleep||"";$("wWater").value=w.water||"";$("wEnergy").value=w.energy||"";
+  ["wSleep","wWater","wEnergy"].forEach(i=>$(i).disabled=!!v.ro);
+
+  // habits
+  const dd=v.checks[vd()]||[],dt=v.checks[t]||[],n=v.habits.length,c=v.habits.filter(h=>dd.includes(h.id)).length;
+  $("hStats").innerHTML=stats([["Total habits",n],["Done",c,"text-emerald-400"],["Completion",(n?Math.round(c/n*100):0)+"%"],["Best streak",Math.max(0,...v.habits.map(h=>streak(v,h.id)))+"d","text-amber-400"]]);
+  
+  $("cats").innerHTML=["All","Study","Fitness","Health","Recovery","Finance","Growth"].map(x=>`<button class="chip ${x===cat?"on":""}" data-act="cat" data-id="${x}">${x}</button>`).join("");
+  const list=cat==="All"?v.habits:v.habits.filter(h=>h.category===cat);
+  $("habitList").innerHTML=list.map(h=>{const ok=dd.includes(h.id);return`<div class="row"><button ${v.ro?"disabled":`data-act="tog" data-id="${h.id}"`} aria-label="Toggle" class="w-6 h-6 rounded-lg border-2 shrink-0 ${ok?"bg-emerald-400 border-emerald-400":"border-slate-600"}">${ok?'<i data-lucide="check" class="w-4 h-4 text-slate-950 block m-auto"></i>':""}</button><div class="flex-1 min-w-0"><div class="text-sm ${ok?"line-through text-slate-500":""}">${esc(h.name)}</div><div class="text-xs text-slate-400">${esc(h.category)} - ${streak(v,h.id)} day streak</div></div><span class="edit flex gap-1"><button class="btn s" aria-label="Edit" data-act="edh" data-id="${h.id}"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button class="btn s" aria-label="Delete" data-act="dlh" data-id="${h.id}"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></span></div>`}).join("")||none("No habits here yet.");
+  $("dashHabits").innerHTML=v.habits.slice(0,6).map(h=>{const ok=dt.includes(h.id);return`<div class="row"><button ${v.ro?"disabled":`data-act="tog" data-id="${h.id}"`} class="flex items-center gap-2 text-left flex-1 min-w-0"><span class="w-5 h-5 rounded-md border shrink-0 ${ok?"bg-emerald-400 border-emerald-400":"border-slate-600"}">${ok?'<i data-lucide="check" class="w-3.5 h-3.5 text-slate-950 block m-auto"></i>':""}</span><span class="text-sm truncate ${ok?"line-through text-slate-500":""}">${esc(h.name)}</span></button></div>`}).join("")||none("No habits yet.");
+  renderHeat(v);
+
+  // study
+  const sel=$("subject"),cur=sel.value;
+  sel.innerHTML=v.subjects.map(x=>`<option>${esc(x)}</option>`).join("");if(v.subjects.includes(cur))sel.value=cur;
+  const sT=sum(v.studies.filter(x=>x.date===t),x=>x.hours),sW=sum(v.studies.filter(x=>x.date>=ago(6)),x=>x.hours);
+  $("uStats").innerHTML=stats([[isT?"Today":t,sT.toFixed(1)+"h","text-blue-400"],["This week",sW.toFixed(1)+"h"],["Problems / cards",sum(v.studies,x=>x.tasks||0),"text-emerald-400"],["Sessions",v.studies.length,"text-violet-400"]]);
+  $("studyHist").innerHTML=(sa?v.studies:v.studies.filter(x=>x.date===t)).slice().reverse().map(x=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold">${esc(x.subject)} <span class="chip">${esc(x.sessionType||"Deep focus")}</span></div><div class="text-xs text-slate-400">${esc(x.topic||"Study session")} - ${x.date}${x.tasks?" - "+x.tasks+" items":""}</div></div><div class="flex items-center gap-2"><span class="disp font-bold text-blue-400">${x.hours.toFixed(1)}h</span><button class="btn s edit" data-act="del" data-g="studies" data-id="${x.id}">Delete</button></div></div>`).join("")||none("No study sessions yet.");
+
+  // fitness
+  const wl=v.fitness.filter(x=>x.date>=ago(6)),wc=wl.filter(isWorkout).length,wm=sum(wl,x=>x.minutes);
+  $("fStats").innerHTML=stats([["Workouts (7d)",wc],["Active minutes (7d)",wm,"text-emerald-400"],["Total steps",sum(v.fitness,x=>x.steps||0).toLocaleString(),"text-blue-400"],["Logs",v.fitness.length]]);
+  $("fitHist").innerHTML=(sa?v.fitness:v.fitness.filter(x=>x.date===t)).slice().reverse().map(x=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold">${esc(x.activity)} <span class="chip ${(x.foodProgress||"").includes("Cheat")?"!bg-rose-500/20 !text-rose-300":""}">${esc(x.foodProgress||"Balanced")}</span></div><div class="text-xs text-slate-400">${x.date} - ${x.minutes} min${x.steps?" - "+x.steps.toLocaleString()+" steps":""}${x.note?" - "+esc(x.note):""}</div></div><button class="btn s edit" data-act="del" data-g="fitness" data-id="${x.id}">Delete</button></div>`).join("")||none("No activity yet.");
+
+  // finance
+  if(v.ro&&!v.fin){$("mStats").innerHTML=stats([["Income","Private"],["Expenses","Private"],["Net","Private"],["Investments","Private"]]);$("mHist").innerHTML=none("This partner keeps their finances private.");$("goals").innerHTML=$("invs").innerHTML="";$("bLbl").textContent="Private";$("bBar").style.width="0";}
+  else{
+    const inc=sum(v.money.filter(x=>x.type==="Income"),x=>x.amount),ex=sum(v.money.filter(x=>x.type==="Expense"),x=>x.amount),net=inc-ex;
+    $("mStats").innerHTML=stats([["Income",fm(inc,v.cur),"text-emerald-400"],["Expenses",fm(ex,v.cur),"text-rose-400"],["Net",fm(net,v.cur),net>=0?"text-emerald-400":"text-rose-400"],["Investments",fm(sum(v.investments,x=>x.amount),v.cur),"text-violet-400"]]);
+    const me=sum(v.money.filter(x=>x.type==="Expense"&&x.date.startsWith(t.slice(0,7))),x=>x.amount);
+    $("budget").value=v.budget||"";$("bLbl").textContent=fm(me,v.cur)+" / "+fm(v.budget,v.cur);$("bBar").style.width=(v.budget?Math.min(100,me/v.budget*100):0)+"%";
+    $("mHist").innerHTML=v.money.slice().reverse().map(x=>`<div class="row"><div><div class="text-sm font-semibold">${esc(x.desc)}</div><div class="text-xs text-slate-400">${x.date} - ${esc(x.category)}</div></div><div class="flex items-center gap-2"><span class="disp font-bold ${x.type==="Income"?"text-emerald-400":"text-rose-400"}">${x.type==="Income"?"+":"-"}${fm(x.amount,v.cur)}</span><button class="btn s edit" data-act="del" data-g="money" data-id="${x.id}">Delete</button></div></div>`).join("")||none("No transactions yet.");
+    const svD=sum(v.savings.filter(x=>x.date===t),x=>x.amount),svM=sum(v.savings.filter(x=>x.date.startsWith(t.slice(0,7))),x=>x.amount),svT=sum(v.savings,x=>x.amount);
+    $("goals").innerHTML=`<div class="grid grid-cols-3 gap-2 text-center">${[[isT?"Today":t,svD],["This month",svM],["All time",svT]].map(([l,a])=>`<div class="row !block"><div class="lbl">${l}</div><div class="disp font-bold text-emerald-400">${fm(a,v.cur)}</div></div>`).join("")}</div>`+(v.savings.slice().reverse().map(x=>`<div class="row"><div><div class="text-sm font-semibold">${esc(x.note||"Saved")}</div><div class="text-xs text-slate-400">${x.date}</div></div><div class="flex items-center gap-2"><span class="disp font-bold text-emerald-400">+${fm(x.amount,v.cur)}</span><button class="btn s edit" data-act="del" data-g="savings" data-id="${x.id}">Delete</button></div></div>`).join("")||none("Nothing saved yet. Tap Add saving to record what you put aside."));
+    $("invs").innerHTML=v.investments.slice().reverse().map(x=>`<div class="row"><div><div class="text-sm font-semibold">${esc(x.name)}</div><div class="text-xs text-slate-400">${esc(x.type)} - ${x.date}</div></div><div class="flex items-center gap-2"><span class="disp font-bold text-violet-400">${fm(x.amount,v.cur)}</span><button class="btn s edit" data-act="del" data-g="investments" data-id="${x.id}">Delete</button></div></div>`).join("")||none("No investments logged yet.");
+  }
+
+  // dashboard
+  const net2=sum(v.money,x=>x.type==="Income"?x.amount:-x.amount);
+  $("dStats").innerHTML=stats([[isT?"Study today":"Study "+t,sT.toFixed(1)+"h of "+v.target+"h","text-blue-400","clock"],["Habits done",c+"/"+n,"text-emerald-400","check-circle-2"],["Workouts (7d)",wc,"text-amber-400","activity"],["Net cash flow",v.ro&&!v.fin?"Private":fm(net2,v.cur),"text-violet-400","trending-up"]]);
+  const wk=[0,1,2,3,4,5,6].map(i=>ago(i)),sc7=wk.map(d=>score(v,d)),best=wk[sc7.indexOf(Math.max(...sc7))];
+  $("week").innerHTML=`<h2 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="calendar-check" class="w-4 h-4 text-violet-400"></i>This week</h2><div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-center"><div><div class="lbl">Average life score</div><div class="disp text-xl font-bold text-emerald-400">${Math.round(sum(sc7,x=>x)/7)}%</div></div><div><div class="lbl">Study</div><div class="disp text-xl font-bold text-blue-400">${sW.toFixed(1)}h</div></div><div><div class="lbl">Workouts</div><div class="disp text-xl font-bold text-amber-400">${wc}</div></div><div><div class="lbl">Best day</div><div class="disp text-xl font-bold">${Math.max(...sc7)?new Date(best+"T12:00:00").toLocaleDateString("en-US",{weekday:"long"}):"-"}</div></div></div>`;
+  const sc=score(v,t);$("score").textContent=sc+"%";$("scoreBar").style.width=sc+"%";
+  const labels=[],data=[];
+  for(let i=6;i>=0;i--){const k=ago(i);labels.push(new Date(k+"T12:00:00").toLocaleDateString("en-US",{weekday:"short"}));data.push(+sum(v.studies.filter(x=>x.date===k),x=>x.hours).toFixed(2));}
+  if(chart){chart.data.labels=labels;chart.data.datasets[0].data=data;chart.update();}
+  else chart=new Chart($("chart"),{type:"bar",data:{labels,datasets:[{data,backgroundColor:"rgba(167,139,250,.75)",borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:"#94a3b8"}},y:{beginAtZero:true,ticks:{color:"#94a3b8"},grid:{color:"rgba(148,163,184,.1)"}}}}});
+  renderPeers();
+  {const ae=document.activeElement;if($("more").classList.contains("on")&&!(ae&&(ae.tagName==="TEXTAREA"||ae.closest("#fm"))))renderMore();}
+  if(window.lucide)lucide.createIcons();
+}
+
+// navigation
+function tab(id){
+  if(id==="more"){moreV=null;if(pid){pid=null;render();}}
+  document.querySelectorAll(".tab").forEach(p=>p.classList.toggle("on",p.id===id));
+  document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));
+  if(id==="more")renderMore();
+}
+$("nav").addEventListener("click",e=>{const b=e.target.closest(".nav");if(b)tab(b.dataset.tab);});
+$("exitView").onclick=()=>{pid=null;render();};
+
+document.body.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const{act,id,g}=b.dataset;
+  if(act==="peer"){pid=pid===id?null:id;render();return;}
+  if(act==="cat"){cat=id;render();return;}
+  if(pid)return;
+  if(act==="tog"){const k=vd(),a=db.checks[k]||[];db.checks[k]=a.includes(id)?a.filter(x=>x!==id):[...a,id];save();}
+  if(act==="edh"){const h=db.habits.find(x=>x.id===id);if(h)fmodal("Edit habit",[{k:"n",l:"Habit name",v:h.name},{k:"c",l:"Category",o:HC,v:h.category}],r=>{if(!r.n){toast("Enter a habit name.");return false}h.name=r.n;h.category=r.c;save();});}
+  if(act==="dlh"&&confirm("Delete this habit and its history?")){db.habits=db.habits.filter(h=>h.id!==id);Object.keys(db.checks).forEach(d=>db.checks[d]=db.checks[d].filter(x=>x!==id));save();}
+  if(act==="del"&&confirm("Delete this record?")){db[g]=db[g].filter(x=>x.id!==id);save();}
+});
+
+// wellness + habits
+$("saveW").onclick=()=>{db.wellness[vd()]={sleep:$("wSleep").value,water:$("wWater").value,energy:$("wEnergy").value};save();toast("Check-in saved.");};
+const HC=["Study","Fitness","Health","Recovery","Finance","Growth"];
+$("addH").onclick=()=>fmodal("Add habit",[{k:"n",l:"Habit name",p:"e.g. Deep study for 2 hours"},{k:"c",l:"Category",o:HC}],r=>{if(!r.n){toast("Enter a habit name.");return false}db.habits.push({id:uid(),name:r.n,category:r.c});save();});
+const goDate=d=>{selDate=d&&d<tk()?d:null;render();},step=n=>{const d=new Date(vd()+"T12:00:00");d.setDate(d.getDate()+n);goDate(d.toLocaleDateString("en-CA"));};
+$("gDate").onchange=e=>goDate(e.target.value);$("dPrev").onclick=()=>step(-1);$("dNext").onclick=()=>step(1);$("dToday").onclick=()=>goDate(null);$("showAll").onchange=render;
+
+// study + timer
+$("addSub").onclick=()=>fmodal("Add subject",[{k:"n",l:"Subject name",p:"e.g. Organic Chemistry"}],r=>{if(!r.n){toast("Enter a subject name.");return false}if(!db.subjects.includes(r.n))db.subjects.push(r.n);save();$("subject").value=r.n;});
+$("addStudy").onclick=()=>{
+  const h=Number($("hours").value);if(!Number.isFinite(h)||h<=0||h>24)return toast("Enter hours between 0.1 and 24.");
+  db.studies.push({id:uid(),date:vd(),subject:$("subject").value,sessionType:$("sType").value,hours:h,tasks:Number($("tasks").value||0),topic:$("topic").value.trim()});
+  $("hours").value=$("tasks").value=$("topic").value="";save();toast("Session saved.");
+};
+const tShow=()=>$("tDisp").textContent=String(Math.floor(tRem/60)).padStart(2,"0")+":"+String(tRem%60).padStart(2,"0");
+const tStop=()=>{clearInterval(tInt);tInt=null;$("tGo").textContent="Start";};
+$("tGo").onclick=()=>{if(tInt)return tStop();$("tGo").textContent="Pause";tInt=setInterval(()=>{if(tRem<=0){tStop();return toast("Session complete. Tap Use time to log it.");}tRem--;tShow();},1000);};
+$("tReset").onclick=()=>{tStop();tRem=tTotal;tShow();};
+$("tUse").onclick=()=>{const el=tTotal-tRem;if(el<60)return toast("Run the timer for at least 1 minute first.");$("hours").value=Math.max(0.1,+(el/3600).toFixed(2));toast("Elapsed time filled in.");};
+$("presets").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;tStop();tTotal=tRem=b.dataset.m*60;tShow();document.querySelectorAll("#presets .chip").forEach(x=>x.classList.toggle("on",x===b));};
+
+$("tSet").onclick=()=>{const m=Number($("tCustom").value);if(!(m>=1&&m<=600))return toast("Enter 1 to 600 minutes.");tStop();tTotal=tRem=Math.round(m*60);tShow();document.querySelectorAll("#presets .chip").forEach(x=>x.classList.remove("on"));};
+// fitness + stopwatch
+const swShow=()=>$("swDisp").textContent=[Math.floor(sw/3600),Math.floor(sw%3600/60),sw%60].map(n=>String(n).padStart(2,"0")).join(":");
+$("swGo").onclick=()=>{if(swInt){clearInterval(swInt);swInt=null;$("swGo").textContent="Start";return;}$("swGo").textContent="Pause";swInt=setInterval(()=>{sw++;swShow();},1000);};
+$("swReset").onclick=()=>{clearInterval(swInt);swInt=null;$("swGo").textContent="Start";sw=0;swShow();};
+$("swUse").onclick=()=>{if(sw<1)return toast("Start the stopwatch first.");$("mins").value=Math.max(1,Math.round(sw/60));toast("Minutes filled in.");};
+$("addFit").onclick=()=>{
+  const m=Number($("mins").value||0),s=Number($("steps").value||0),a=$("act").value;
+  if(!m&&!s&&a!=="Rest Day")return toast("Enter minutes or steps.");
+  db.fitness.push({id:uid(),date:vd(),activity:a,minutes:m,steps:s,foodProgress:$("food").value,note:$("fNote").value.trim()});
+  $("mins").value=$("steps").value=$("fNote").value="";save();toast("Activity saved.");
+};
+
+// finance
+$("addM").onclick=()=>{const a=Number($("mAmt").value),d=$("mDesc").value.trim();if(!d||!Number.isFinite(a)||a<=0)return toast("Enter a description and amount.");db.money.push({id:uid(),date:vd(),type:$("mType").value,category:$("mCat").value,desc:d,amount:a});$("mDesc").value=$("mAmt").value="";save();toast("Transaction saved.");};
+$("saveB").onclick=()=>{const n=Number($("budget").value);if(!Number.isFinite(n)||n<0)return toast("Enter a valid budget.");db.budget=n;save();toast("Budget set.");};
+
+// settings
+const showSet=on=>{$("setModal").classList.toggle("hidden",!on);$("setModal").classList.toggle("flex",on);};
+const openSet=()=>{const s=db.settings;$("sName").value=s.name;$("sRoom").value=s.room||"";$("sTarget").value=s.studyTarget;$("sCur").value=s.currency;$("sFin").checked=!!s.shareFinance;showSet(1);};
+$("setBtn").onclick=$("syncBtn").onclick=openSet;$("closeSet").onclick=()=>showSet(0);
+$("saveSet").onclick=()=>{
+  const t=Number($("sTarget").value);if(!Number.isFinite(t)||t<=0)return toast("Enter a valid study target.");
+  Object.assign(db.settings,{name:$("sName").value.trim()||"Champion",room:rm($("sRoom").value),studyTarget:t,currency:$("sCur").value,shareFinance:$("sFin").checked});
+  localStorage.setItem("trackloop_room",db.settings.room);showSet(0);save();connect();toast(db.settings.room?"Synced to room "+db.settings.room:"Settings saved.");
+};
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"}));a.download="trackloop-backup-"+tk()+".json";a.click();URL.revokeObjectURL(a.href);};
+$("imp").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);if(!Array.isArray(p.habits))throw 0;db={...dflt(),...p};db.settings={...dflt().settings,...p.settings};showSet(0);save();connect();toast("Backup imported.");}catch(x){toast("Invalid backup file.");}};r.readAsText(f);e.target.value="";};
+$("reset").onclick=()=>{if(confirm("Reset all data to defaults?")){db=dflt();pid=null;showSet(0);save();connect();toast("Data reset.");}};
+
+function fmodal(title,fields,cb){
+  $("fmT").textContent=title;
+  $("fmB").innerHTML=fields.map(f=>`<div><label class="lbl" for="f_${f.k}">${f.l}</label>${f.o?`<select id="f_${f.k}" class="inp">${f.o.map(o=>`<option ${o===f.v?"selected":""}>${o}</option>`).join("")}</select>`:`<input id="f_${f.k}" class="inp" type="${f.t||"text"}" value="${esc(f.v||"")}" placeholder="${f.p||""}">`}</div>`).join("");
+  fmCb=()=>{const r={};fields.forEach(f=>r[f.k]=$("f_"+f.k).value.trim());return cb(r)!==false;};
+  $("fm").classList.replace("hidden","flex");
+}
+$("fmX").onclick=()=>$("fm").classList.replace("flex","hidden");
+$("fmOk").onclick=()=>{if(fmCb&&fmCb())$("fm").classList.replace("flex","hidden");};
+$("addGoal").onclick=()=>fmodal("Add what you saved",[{k:"a",l:"Amount saved",t:"number",p:"500"},{k:"n",l:"Note (optional)",p:"e.g. Daily saving"},{k:"d",l:"Date",t:"date",v:vd()}],r=>{const a=+r.a;if(!(a>0)){toast("Enter the amount you saved.");return false}db.savings.push({id:uid(),date:r.d||vd(),amount:a,note:r.n});save();});
+$("addInv").onclick=()=>fmodal("Record investment",[{k:"n",l:"Asset name"},{k:"a",l:"Amount",t:"number"},{k:"y",l:"Type",o:["Mutual Fund","Stocks","ETF","Crypto","Fixed Deposit","Other"]}],r=>{const a=+r.a;if(!r.n||!(a>0)){toast("Enter valid details.");return false}db.investments.push({id:uid(),name:r.n,amount:a,type:r.y,date:vd()});save();});
+
+// live clock, midnight rollover, keep partner sync alive
+const tick=()=>{$("clock").textContent=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",second:"2-digit"});if(tk()!==lastDay){lastDay=tk();render();}};
+setInterval(tick,1000);tick();
+const beat=()=>{const r=rm(db.settings.room);if(rtdb&&r)try{rtdb.ref(`rooms/${r}/members/${db.settings.memberId}/updatedAt`).set(Date.now())}catch(e){}};
+setInterval(beat,60000);setInterval(renderPeers,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)connect();});
+window.addEventListener("online",connect);
+
+// ===== More tab =====
+const MORE=[["insights","bar-chart-3","Insights","Charts of sleep, study and spending"],["planner","list-todo","Planner","Tasks, deadlines and exam countdowns"],["challenges","swords","Challenges","Partner goals, leaderboard and cheers"],["journal","notebook-pen","Journal","A short daily note tied to your mood"],["badges","trophy","Achievements","Badges and your level"],["reminders","bell","Reminders","Notifications at times you choose"]];
+const VIEWS={
+insights(el){
+  const lab=[],st=[],sl=[];
+  for(let i=13;i>=0;i--){const k=ago(i);lab.push(k.slice(5));st.push(+sum(db.studies.filter(x=>x.date===k),x=>x.hours).toFixed(2));const w=db.wellness[k];sl.push(w&&+w.sleep?+w.sleep:null);}
+  const mo=tk().slice(0,7),cats={};db.money.filter(x=>x.type==="Expense"&&x.date.startsWith(mo)).forEach(x=>cats[x.category]=(cats[x.category]||0)+x.amount);
+  const has=Object.keys(cats).length,v=view(),d=[...Array(14)].map((_,i)=>[ago(i),score(v,ago(i))]),hi=d.reduce((a,b)=>b[1]>a[1]?b:a),lo=d.reduce((a,b)=>b[1]<a[1]?b:a);
+  el.innerHTML=`<div class="card"><h2 class="font-semibold mb-2">Study hours and sleep, last 14 days</h2><div class="h-56"><canvas id="c1"></canvas></div></div>
+  <div class="card"><h2 class="font-semibold mb-2">Spending this month by category</h2>${has?'<div class="h-56"><canvas id="c2"></canvas></div>':none("No expenses logged this month.")}</div>
+  <div class="card"><h2 class="font-semibold mb-2">Best and lowest day, last 14 days</h2><div class="row mb-2"><span>Best</span><strong class="text-emerald-400">${hi[0]} - ${hi[1]}%</strong></div><div class="row"><span>Lowest</span><strong class="text-rose-400">${lo[0]} - ${lo[1]}%</strong></div></div>`;
+  const ax={ticks:{color:"#a8b5c8"}},lg={labels:{color:"#cbd5e1"}};
+  insC.push(new Chart($("c1"),{data:{labels:lab,datasets:[{type:"bar",label:"Study (h)",data:st,backgroundColor:"rgba(96,165,250,.7)",borderRadius:6},{type:"line",label:"Sleep (h)",data:sl,borderColor:"#34d399",backgroundColor:"#34d399",spanGaps:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:ax,y:{beginAtZero:true,...ax}},plugins:{legend:lg}}}));
+  if(has)insC.push(new Chart($("c2"),{type:"doughnut",data:{labels:Object.keys(cats),datasets:[{data:Object.values(cats),backgroundColor:["#a78bfa","#34d399","#60a5fa","#fbbf24","#fb7185","#f472b6","#2dd4bf","#94a3b8","#c084fc"]}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"right",...lg}}}}));
+},
+planner(el){
+  const t=tk(),dl=d=>Math.round((new Date(d+"T00:00")-new Date(t+"T00:00"))/864e5);
+  const ex=db.exams.slice().sort((a,b)=>a.date.localeCompare(b.date)),tk_=db.tasks.slice().sort((a,b)=>(+a.done)-(+b.done)||a.due.localeCompare(b.due));
+  el.innerHTML=`<div class="card"><div class="flex justify-between items-center mb-3"><h2 class="font-semibold">Exam countdowns</h2><button class="btn" data-act="addExam">Add exam</button></div><div class="space-y-2">${ex.map(x=>{const n=dl(x.date);return`<div class="row"><div><div class="text-sm font-semibold">${esc(x.name)}</div><div class="text-xs text-slate-400">${x.date}</div></div><div class="flex items-center gap-2"><span class="disp font-bold ${n<0?"text-slate-500":n<=7?"text-rose-400":"text-emerald-400"}">${n<0?"Done":n===0?"Today":n+" days"}</span><button class="btn s" data-act="del" data-g="exams" data-id="${x.id}">Delete</button></div></div>`}).join("")||none("No exams added.")}</div></div>
+  <div class="card"><div class="flex justify-between items-center mb-3"><h2 class="font-semibold">Tasks and deadlines</h2><button class="btn" data-act="addTask">Add task</button></div><div class="space-y-2">${tk_.map(x=>`<div class="row"><button data-act="ttog" data-id="${x.id}" aria-label="Toggle" class="w-6 h-6 rounded-lg border-2 shrink-0 ${x.done?"bg-emerald-400 border-emerald-400":"border-slate-600"}"></button><div class="flex-1 min-w-0"><div class="text-sm ${x.done?"line-through text-slate-500":""}">${esc(x.title)}</div><div class="text-xs ${!x.done&&x.due<t?"text-rose-400":"text-slate-400"}">Due ${x.due}${!x.done&&x.due<t?" - overdue":""}</div></div><button class="btn s" data-act="del" data-g="tasks" data-id="${x.id}">Delete</button></div>`).join("")||none("No tasks yet.")}</div></div>`;
+},
+challenges(el){
+  const r=rm(db.settings.room),t=tk();
+  if(!r){el.innerHTML=`<div class="card">${none("Set a room code in Settings to unlock challenges with a friend.")}</div>`;return;}
+  const ppl=[["You",view(),db.settings.memberId],...Object.entries(peers).filter(([id])=>id!==db.settings.memberId).map(([id,p])=>[p.name||"Partner",mk(p,1),id])];
+  const stH=v=>sum(v.studies.filter(x=>x.date===t),x=>x.hours),hp=v=>{const d=v.checks[t]||[];return v.habits.length?v.habits.filter(h=>d.includes(h.id)).length/v.habits.length:0},wk=v=>v.fitness.some(x=>x.date===t&&isWorkout(x));
+  const CH=[["Study together","Everyone reaches their study target",v=>stH(v)>=v.target],["Habit day","Everyone completes 80% of habits",v=>hp(v)>=.8],["Move today","Everyone logs a workout",wk]];
+  const lb=ppl.map(p=>[p[0],Math.round(sum([0,1,2,3,4,5,6],i=>score(p[1],ago(i)))/7),p[2]]).sort((a,b)=>b[1]-a[1]);
+  el.innerHTML=`<div class="card"><div class="flex justify-between items-center mb-3"><h2 class="font-semibold">Today's challenges</h2><button class="btn s" data-act="copyInv">Copy invite link</button></div>${ppl.length<2?'<p class="hint mb-2">Waiting for a partner to join this room. Send them the invite link.</p>':""}${CH.map(([n,d,f])=>{const ok=ppl.map(p=>f(p[1])),all=ppl.length>1&&ok.every(Boolean);return`<div class="row !block mb-2"><div class="flex justify-between"><div><div class="text-sm font-semibold">${n}</div><div class="text-xs text-slate-400">${d}</div></div><span class="font-bold ${all?"text-emerald-400":"text-slate-400"}">${all?"Complete!":ok.filter(Boolean).length+"/"+ppl.length}</span></div><div class="flex gap-2 flex-wrap pt-2">${ppl.map((p,i)=>`<span class="chip ${ok[i]?"on":""}">${esc(p[0])} ${ok[i]?"done":"not yet"}</span>`).join("")}</div></div>`}).join("")}</div>
+  <div class="card"><h2 class="font-semibold mb-3">Weekly leaderboard (average life score)</h2>${lb.map((x,i)=>`<div class="row mb-2"><span>${i+1}. ${esc(x[0])}</span><div class="flex items-center gap-2"><strong class="text-emerald-400">${x[1]}%</strong>${x[2]!==db.settings.memberId?`<button class="btn s" data-act="cheer" data-id="${esc(x[2])}">Cheer</button>`:""}</div></div>`).join("")}</div>`;
+},
+journal(el){
+  const d=vd(),e=db.journal[d]||{},mood=(db.wellness[d]||{}).energy,all=Object.entries(db.journal).sort((a,b)=>b[0].localeCompare(a[0]));
+  el.innerHTML=`<div class="card"><h2 class="font-semibold">${d===tk()?"Today":d}${mood?" - mood: "+esc(mood):""}</h2><label class="lbl mt-3" for="jWin">What went well?</label><textarea id="jWin" class="inp" rows="2">${esc(e.win||"")}</textarea><label class="lbl mt-3" for="jImp">What could be better?</label><textarea id="jImp" class="inp" rows="2">${esc(e.imp||"")}</textarea><button class="btn g mt-3" data-act="saveJ">Save entry</button><p class="hint mt-2">Use the date bar above to write or read another day.</p></div>
+  <div class="card"><h2 class="font-semibold mb-3">Past entries</h2><div class="space-y-2">${all.map(([k,x])=>`<div class="row !block"><div class="flex justify-between"><strong class="text-sm">${k}${(db.wellness[k]||{}).energy?" - "+esc(db.wellness[k].energy):""}</strong><button class="btn s" data-act="delJ" data-id="${k}">Delete</button></div>${x.win?`<div class="text-sm pt-1"><span class="text-emerald-400">Went well:</span> ${esc(x.win)}</div>`:""}${x.imp?`<div class="text-sm pt-1"><span class="text-amber-400">Improve:</span> ${esc(x.imp)}</div>`:""}</div>`).join("")||none("No journal entries yet.")}</div></div>`;
+},
+badges(el){
+  const v=view(),ck=sum(Object.values(db.checks),a=>a.length),hr=sum(db.studies,x=>x.hours),wo=db.fitness.filter(isWorkout).length,bs=Math.max(0,...db.habits.map(h=>streak(v,h.id))),sv=db.savings.length,jn=Object.keys(db.journal).length;
+  const xp=Math.round(ck*10+hr*20+wo*15+sv*10+jn*10),lv=Math.floor(Math.sqrt(xp/50))+1,lo=50*(lv-1)**2,hi=50*lv**2;
+  const B=[["First check-in","Tick any habit",ck>=1],["7-day streak","Keep a habit going 7 days",bs>=7],["30-day streak","Keep a habit going 30 days",bs>=30],["100 check-ins","Tick habits 100 times",ck>=100],["First session","Log a study session",db.studies.length>=1],["10 study hours","Study 10 hours in total",hr>=10],["50 study hours","Study 50 hours in total",hr>=50],["First workout","Log an active workout",wo>=1],["10 workouts","Log 10 workouts",wo>=10],["First saving","Record something you saved",sv>=1],["Saver","Record 10 savings",sv>=10],["Reflective","Write 7 journal entries",jn>=7]];
+  el.innerHTML=`<div class="card"><div class="flex justify-between items-center mb-2"><div><div class="lbl">Your level</div><div class="disp text-3xl font-bold text-amber-400">Level ${lv}</div></div><div class="text-right text-sm text-slate-400">${xp} XP<br>${hi-xp} to next level</div></div><div class="bar"><div style="width:${Math.min(100,(xp-lo)/(hi-lo)*100)}%"></div></div><p class="hint mt-2">XP comes from habit check-ins, study hours, workouts, savings and journal entries.</p></div>
+  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${B.map(([n,d,ok])=>`<div class="card ${ok?"":"opacity-60"}"><div class="flex items-center gap-2"><i data-lucide="${ok?"trophy":"lock"}" class="w-5 h-5 ${ok?"text-amber-400":"text-slate-500"}"></i><div class="font-semibold">${n}</div></div><div class="hint mt-1">${d}</div></div>`).join("")}</div>`;
+},
+reminders(el){
+  const p="Notification" in window?Notification.permission:"not supported";
+  el.innerHTML=`<div class="card"><div class="flex justify-between items-center mb-3"><h2 class="font-semibold">Daily reminders</h2><button class="btn" data-act="addRem">Add reminder</button></div><div class="space-y-2">${db.reminders.slice().sort((a,b)=>a.time.localeCompare(b.time)).map(x=>`<div class="row"><div><div class="disp font-bold text-lg">${x.time}</div><div class="text-sm">${esc(x.text)}</div></div><button class="btn s" data-act="del" data-g="reminders" data-id="${x.id}">Delete</button></div>`).join("")||none("No reminders yet.")}</div><p class="hint mt-3">Reminders fire while TrackLoop is open in a browser tab.</p></div>
+  <div class="card flex justify-between items-center gap-3"><div><div class="text-sm font-semibold">Browser notifications</div><div class="hint">Status: ${p}</div></div><button class="btn s" data-act="notif">Allow</button></div>`;
+}};
+function renderMore(){
+  insC.forEach(c=>c.destroy());insC=[];
+  const b=$("moreBody");
+  if(!moreV)b.innerHTML=`<div><h1 class="text-2xl font-bold flex items-center gap-2"><i data-lucide="layout-grid" class="w-6 h-6 text-pink-400"></i>More</h1><p class="hint">Extra tools, kept out of the way. Tap one to open it.</p></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">${MORE.map(([k,i,t,d])=>`<button data-more="${k}" class="card"><i data-lucide="${i}" class="w-6 h-6 text-pink-400 mb-2"></i><div class="font-semibold">${t}</div><div class="hint">${d}</div></button>`).join("")}</div>`;
+  else{const m=MORE.find(x=>x[0]===moreV);b.innerHTML=`<div class="flex items-center gap-3 mb-3"><button data-more="" class="btn s flex items-center gap-1"><i data-lucide="arrow-left" class="w-4 h-4"></i>Back</button><h1 class="text-2xl font-bold">${m[2]}</h1></div><div id="mv" class="space-y-4"></div>`;VIEWS[moreV]($("mv"));}
+  if(window.lucide)lucide.createIcons();
+}
+document.body.addEventListener("click",e=>{
+  const m=e.target.closest("[data-more]");if(m){moreV=m.dataset.more||null;renderMore();return;}
+  const a=e.target.closest("[data-act]");if(!a)return;
+  const{act,id}=a.dataset;
+  if(act==="addTask")fmodal("Add task",[{k:"n",l:"Task"},{k:"d",l:"Due date",t:"date",v:tk()}],r=>{if(!r.n){toast("Enter a task.");return false}db.tasks.push({id:uid(),title:r.n,due:r.d||tk(),done:false});save();});
+  if(act==="addExam")fmodal("Add exam",[{k:"n",l:"Exam or subject"},{k:"d",l:"Exam date",t:"date",v:tk()}],r=>{if(!r.n||!r.d){toast("Enter a name and date.");return false}db.exams.push({id:uid(),name:r.n,date:r.d});save();});
+  if(act==="ttog"){const x=db.tasks.find(t=>t.id===id);if(x){x.done=!x.done;save();}}
+  if(act==="saveJ"){const w=$("jWin").value.trim(),i=$("jImp").value.trim();if(w||i)db.journal[vd()]={win:w,imp:i};else delete db.journal[vd()];save();toast("Journal saved.");}
+  if(act==="delJ"&&confirm("Delete this entry?")){delete db.journal[id];save();}
+  if(act==="addRem")fmodal("Add reminder",[{k:"t",l:"Time",t:"time",v:"08:00"},{k:"x",l:"Message",p:"e.g. Log today's study session"}],r=>{if(!r.t||!r.x){toast("Enter a time and message.");return false}db.reminders.push({id:uid(),time:r.t,text:r.x});save();});
+  if(act==="notif"){if("Notification" in window)Notification.requestPermission().then(()=>renderMore());else toast("Notifications are not supported here.");}
+  if(act==="copyInv"){const u=location.href.split("?")[0].split("#")[0]+"?room="+rm(db.settings.room);navigator.clipboard.writeText(u).then(()=>toast("Invite link copied."),()=>toast(u));}
+  if(act==="cheer"&&rtdb){try{rtdb.ref(`rooms/${rm(db.settings.room)}/cheers/${id}`).push({from:db.settings.name,t:Date.now()});toast("Cheer sent!");}catch(x){}}
+});
+function cheers(){
+  if(chRef){chRef.off();chRef=null;}
+  const r=rm(db.settings.room);if(!rtdb||!r)return;
+  chRef=rtdb.ref(`rooms/${r}/cheers/${db.settings.memberId}`);
+  chRef.on("child_added",sn=>{const c=sn.val()||{};if(Date.now()-(c.t||0)<864e5)toast((c.from||"Your partner")+" cheered you on!");sn.ref.remove();});
+}
+setInterval(()=>{const n=new Date(),hm=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0"),key=tk()+hm;if(key===lastRem)return;const hit=db.reminders.filter(r=>r.time===hm);if(!hit.length)return;lastRem=key;hit.forEach(r=>{toast("Reminder: "+r.text);if("Notification" in window&&Notification.permission==="granted")new Notification("TrackLoop",{body:r.text});});},15000);
+
+render();connect();
+</script>
+</body>
+</html>
